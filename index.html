@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>ReFind — Campus Lost & Found</title>
+<link rel="stylesheet" href="/styles.css"/>
+</head>
+<body>
+<div id="landing">
+  <header class="top">
+    <div class="wrap bar">
+      <a class="logo" href="/">Re<span>Find</span></a>
+      <nav aria-label="Main">
+        <a href="#how">How it works</a>
+        <a href="#recent">Recent listings</a>
+        <a href="#safety">Campus safety</a>
+        <button type="button" class="ghost" onclick="showAuth()">Log in</button>
+        <button type="button" class="primary" onclick="showAuth(true)">Get started</button>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="wrap center">
+      <span class="badge">Lost it. List it. ReFind it.</span>
+      <h1>Lost Something? <span>Let's ReFind It.</span></h1>
+      <p class="lead">Report lost belongings, discover possible matches and reconnect people with the things that matter across your college campus.</p>
+
+      <form class="search" onsubmit="event.preventDefault();goBrowse(this.q.value)">
+        <input name="q" placeholder="Search for a lost ID card, water bottle, backpack, keys..."/>
+        <button type="submit" class="primary">Search Listings</button>
+      </form>
+
+      <div class="row center">
+        <button type="button" class="btn-lost" onclick="goReport('lost')">Report Lost Item</button>
+        <button type="button" class="btn-found" onclick="goReport('found')">Report Found Item</button>
+        <button type="button" class="outline" onclick="goBrowse('')">Browse All Items</button>
+      </div>
+
+      <div id="stats" class="stats"></div>
+    </div>
+  </section>
+
+  <section id="how" class="wrap section">
+    <div class="center">
+      <span class="badge">Simplicity &amp; Speed</span>
+      <h2>How ReFind Works</h2>
+      <p class="sub">Three simple steps to recover what belongs to you.</p>
+    </div>
+    <div class="steps">
+      <div class="card">
+        <div class="step-head">
+          <span class="icon-chip">
+            <svg width="22" height="22" style="width:22px;height:22px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 11h6M9 15h4"/></svg>
+          </span>
+          <span class="step-label">STEP 01</span>
+        </div>
+        <h3>List Your Report</h3>
+        <p>Post what you lost or what you found in under a minute — add a photo, select the campus location, and pick the date.</p>
+      </div>
+      <div class="card">
+        <div class="step-head">
+          <span class="icon-chip">
+            <svg width="22" height="22" style="width:22px;height:22px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M19 15l.7 1.8L21.5 17.5l-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/></svg>
+          </span>
+          <span class="step-label">STEP 02</span>
+        </div>
+        <h3>Discover Matches</h3>
+        <p>ReFind's intelligent matching compares category, colour, brand, location and timing to suggest likely counterpart reports.</p>
+      </div>
+      <div class="card">
+        <div class="step-head">
+          <span class="icon-chip">
+            <svg width="22" height="22" style="width:22px;height:22px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.8-3.2A8.5 8.5 0 1 1 21 11.5z"/></svg>
+          </span>
+          <span class="step-label">STEP 03</span>
+        </div>
+        <h3>Verify &amp; ReFind It</h3>
+        <p>Send a secure verification request. Once approved, a private one-on-one chat opens to arrange the safe handover.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="safety" class="wrap section">
+    <span class="badge">Privacy First</span>
+    <h2>Safe &amp; Secure Verification</h2>
+    <p class="sub">ReFind never exposes your phone number or email publicly. Anyone who believes an item belongs to them sends a private verification request describing it. Only upon your review and approval does an encrypted private conversation open.</p>
+    <ul class="safe-list">
+      <li>
+        <svg width="20" height="20" style="width:20px;height:20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+        <span>Personal contact details stay hidden until verification is approved</span>
+      </li>
+      <li class="c-green">
+        <svg width="20" height="20" style="width:20px;height:20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.8-3.2A8.5 8.5 0 1 1 21 11.5z"/></svg>
+        <span>Private one-on-one in-app chat for handover coordination</span>
+      </li>
+      <li class="c-amber">
+        <svg width="20" height="20" style="width:20px;height:20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><path d="M16 5.5a3 3 0 0 1 0 5.5"/><path d="M17 14.5a5 5 0 0 1 3.5 5.5"/></svg>
+        <span>Campus-only community of authenticated students, teachers and staff</span>
+      </li>
+      <li class="c-green">
+        <svg width="20" height="20" style="width:20px;height:20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>
+        <span>One-click resolution to mark items returned and close reports</span>
+      </li>
+    </ul>
+
+    <!-- Simulated Verification Sample -->
+    <div class="card sample-box">
+      <div class="sample-head">
+        <div>
+          <b>Verification Request Sample</b>
+          <div class="muted">on "Navy blue steel water bottle"</div>
+        </div>
+        <span class="sample-status">Pending Approval</span>
+      </div>
+      <div class="sample-bubble incoming">
+        <b>Claimant's Description:</b>
+        <p>"Hi! I think that bottle is mine — it has a dent near the base and a faded chemistry club sticker on the side from last semester."</p>
+      </div>
+      <div class="sample-bubble reply">
+        <b>Owner Response:</b>
+        <p>"That matches exactly! Request approved — let's meet at the Library desk after 4:00 PM."</p>
+      </div>
+      <div class="sample-foot">
+        <span class="c-green">✓ Approved &amp; Chat Unlocked</span>
+        <span class="muted">Handover arranged safely</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="recent" class="wrap section">
+    <div class="bar-head">
+      <div>
+        <span class="badge">Live Campus Feed</span>
+        <h2>Recently Listed on Campus</h2>
+        <p class="sub">Active reports from students, faculty, and college staff.</p>
+      </div>
+      <button type="button" class="outline" onclick="goBrowse('')">Browse All Listings →</button>
+    </div>
+    <div id="recentGrid" class="grid"></div>
+  </section>
+
+  <!-- Single call to action (removed duplicate) -->
+  <section class="wrap">
+    <div class="cta-banner">
+      <div class="icon-chip" style="margin: 0 auto 16px; background: rgba(255,255,255,0.15); color: #fff;">
+        <svg width="22" height="22" style="width:22px;height:22px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a8 8 0 0 0-8 8c0 5 8 12 8 12s8-7 8-12a8 8 0 0 0-8-8zm0 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg>
+      </div>
+      <h2>Ready to ReFind what's yours?</h2>
+      <p>Join your campus lost and found community. Publish a report in under a minute and let intelligent matching do the work.</p>
+      <div class="row center">
+        <button class="btn-white" onclick="showAuth(true)">Create Free Account →</button>
+        <button class="outline" style="border-color:#fff; color:#fff; background:transparent" onclick="goBrowse('')">Browse All Items</button>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="wrap foot-wrap">
+      <div>
+        <a class="logo" href="/">Re<span>Find</span></a>
+        <p class="fine">© 2026 ReFind — Built for campus communities.</p>
+      </div>
+      <nav class="foot-nav">
+        <a href="#how">How it Works</a>
+        <a href="#recent">Recent Listings</a>
+        <a href="#safety">Campus Safety</a>
+        <a href="#" onclick="showAuth();return false">Sign In</a>
+      </nav>
+    </div>
+  </footer>
+</div>
+
+<div id="authView" class="hidden center-page">
+  <div class="card form">
+    <a class="logo" href="#" onclick="location.reload();return false">Re<span>Find</span></a>
+    <h2 id="authTitle">Welcome back</h2>
+    <p id="authErr" class="err"></p>
+    <input id="authName" class="hidden" placeholder="Full name"/>
+    <input id="authEmail" type="email" placeholder="Email"/>
+    <input id="authPass" type="password" placeholder="Password"/>
+    <div class="row">
+      <select id="authRole">
+        <option value="student">Student</option>
+        <option value="teacher">Teacher</option>
+        <option value="staff">Staff</option>
+      </select>
+      <input id="authDept" placeholder="Department (optional)"/>
+    </div>
+    <button class="primary" id="authSubmit" onclick="submitAuth()">Log in</button>
+    <p class="muted center"><a href="#" id="authSwitch" onclick="toggleAuth(event)">Need an account? Sign up</a></p>
+  </div>
+</div>
+
+<div id="appView" class="hidden">
+  <aside id="sidebar">
+    <div class="side-logo">Re<span>Find</span></div>
+    <button class="primary" onclick="goReport()">+ Report an item</button>
+    <nav id="sideNav"></nav>
+    <div class="side-user">
+      <div id="sideAvatar" class="avatar">?</div>
+      <div><b id="sideName"></b><div class="muted" id="sideRole"></div></div>
+    </div>
+    <button class="ghost" onclick="logout()">Log out</button>
+  </aside>
+  <main id="main"></main>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

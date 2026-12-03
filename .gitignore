@@ -1,0 +1,5 @@
+node_modules/
+refind.db
+.env
+*.zip
+uploads/*
