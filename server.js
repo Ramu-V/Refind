@@ -152,14 +152,8 @@ function scoreMatch(lost, found) {
 }
 
 const upload = multer({
-  storage: multer.diskStorage({
-    destination: UPLOADS,
-    filename: (_r, f, cb) => {
-      const ext = path.extname(f.originalname || "").toLowerCase();
-      cb(null, uid() + ([".jpg",".jpeg",".png",".webp"].includes(ext) ? ext : ".jpg"));
-    }
-  }),
-  limits: { fileSize: 5 * 1024 * 1024 },
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 8 * 1024 * 1024 },
   fileFilter: (_r, f, cb) => cb(null, ["image/jpeg","image/png","image/webp"].includes(f.mimetype))
 });
 
@@ -214,7 +208,14 @@ app.post("/api/upload", requireUser, (req, res) => {
   upload.single("file")(req, res, err => {
     if (err) return res.status(400).json({ error: err.message || "Upload failed." });
     if (!req.file) return res.status(400).json({ error: "Choose an image." });
-    res.json({ url: "/uploads/" + req.file.filename });
+    sheetCall({
+      action: "uploadFile",
+      data: req.file.buffer.toString("base64"),
+      mimeType: req.file.mimetype,
+      name: "img-" + uid()
+    })
+      .then(d => res.json({ url: "https://drive.google.com/thumbnail?id=" + d.fileId + "&sz=w1200" }))
+      .catch(e => res.status(500).json({ error: e.message || "Upload failed." }));
   });
 });
 
