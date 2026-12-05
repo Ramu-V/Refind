@@ -1,6 +1,5 @@
 const express = require("express");
 const path = require("path");
-const fs = require("fs");
 const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const cookieParser = require("cookie-parser");
@@ -8,16 +7,9 @@ const multer = require("multer");
 
 const PORT = process.env.PORT || 3000;
 const ROOT = __dirname;
+const PUBLIC_DIR = ROOT; // index.html, styles.css, app.js live next to server.js
 
-// Smart path detection: works whether files are in /public or in root
-const PUBLIC_DIR = fs.existsSync(path.join(ROOT, "public", "index.html")) 
-  ? path.join(ROOT, "public") 
-  : ROOT;
-const INDEX_HTML = path.join(PUBLIC_DIR, "index.html");
-
-const UPLOADS = path.join(ROOT, "uploads");
-fs.mkdirSync(UPLOADS, { recursive: true });
-
+// ---------- Google Apps Script config (set SHEET_URL in Render env vars) ----------
 const SHEET_URL = process.env.SHEET_URL || "";
 const SHEET_SECRET = process.env.SHEET_SECRET || "refind-secret-123";
 
@@ -34,9 +26,7 @@ function normalizeRow(table, r) {
 }
 
 async function sheetCall(payload) {
-  if (!SHEET_URL) {
-    throw new Error("SHEET_URL is not set in Render Environment variables.");
-  }
+  if (!SHEET_URL) throw new Error("SHEET_URL is not set. Add it in Render → Environment.");
   const r = await fetch(SHEET_URL, {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -45,17 +35,26 @@ async function sheetCall(payload) {
   });
   const text = await r.text();
   let d;
-  try {
-    d = JSON.parse(text);
-  } catch {
-    throw new Error("Google Sheet returned HTML instead of JSON. Ensure Apps Script deployment access is set to 'Anyone'.");
-  }
+  try { d = JSON.parse(text); }
+  catch { throw new Error("Google Sheet returned HTML instead of JSON. Redeploy Apps Script with 'Who has access: Anyone'."); }
   if (!d.ok) throw new Error(d.error || "Google Sheet request failed.");
   return d;
 }
 
+async function sheetGet(params) {
+  if (!SHEET_URL) throw new Error("SHEET_URL is not set. Add it in Render → Environment.");
+  const url = new URL(SHEET_URL);
+  Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+  const r = await fetch(url.toString(), { method: "GET", redirect: "follow" });
+  const text = await r.text();
+  let d;
+  try { d = JSON.parse(text); }
+  catch { throw new Error("Google Apps Script returned HTML instead of JSON."); }
+  if (!d.ok) throw new Error(d.error || "Google Sheet GET failed.");
+  return d;
+}
+
 async function sync(force = false) {
-  if (!SHEET_URL) return;
   if (!force && Date.now() - lastSync < 5000) return;
   if (!syncPromise) {
     syncPromise = (async () => {
@@ -77,40 +76,40 @@ function rowMatches(obj, where, whereNot) {
 }
 
 async function insertRow(table, row) {
-  if (SHEET_URL) await sheetCall({ action: "insert", sheet: table, row });
+  await sheetCall({ action: "insert", sheet: table, row });
   store[table].push(normalizeRow(table, row));
 }
 
 async function updateRows(table, where, changes, whereNot) {
-  if (SHEET_URL) await sheetCall({ action: "update", sheet: table, where, whereNot, changes });
+  await sheetCall({ action: "update", sheet: table, where, whereNot, changes });
   store[table] = store[table].map(r =>
     rowMatches(r, where, whereNot) ? normalizeRow(table, { ...r, ...changes }) : r
   );
 }
 
 async function deleteRows(table, where) {
-  if (SHEET_URL) await sheetCall({ action: "delete", sheet: table, where });
+  await sheetCall({ action: "delete", sheet: table, where });
   store[table] = store[table].filter(r => !rowMatches(r, where));
 }
 
-// ---------- Express App ----------
+// ---------- Express Setup ----------
 const app = express();
 app.use(express.json({ limit: "2mb" }));
 app.use(cookieParser());
-app.use("/uploads", express.static(UPLOADS));
 app.use(express.static(PUBLIC_DIR));
-app.use(express.static(ROOT));
 
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const uid = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
 const ACCENTS = ["#1e3a8a","#244b99","#3161b8","#0f9d6e","#b45309","#7c3aed","#be185d"];
 
+// keep local cache fresh on every API request
 app.use("/api", wrap(async (_req, _res, next) => {
-  try { await sync(); } catch(e) { console.error("Sync error:", e.message); }
+  await sync();
   next();
 }));
 
+// ---------- Helpers ----------
 function getUser(req) {
   const t = req.cookies.refind_sid;
   if (!t) return null;
@@ -151,12 +150,14 @@ function scoreMatch(lost, found) {
   return { score: Math.min(100, s), explanation: reasons.length ? `AI Match: ${reasons.join(" • ")}` : "Low similarity" };
 }
 
+// images are held in memory, then pushed to Google Drive
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 8 * 1024 * 1024 },
   fileFilter: (_r, f, cb) => cb(null, ["image/jpeg","image/png","image/webp"].includes(f.mimetype))
 });
 
+// ---------- Auth Routes ----------
 app.get("/api/me", (req, res) => {
   const u = getUser(req);
   res.json({ user: u ? { id: u.id, name: u.name, email: u.email, role: u.role, accent: u.accent } : null });
@@ -204,21 +205,38 @@ app.post("/api/logout", wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// ---------- Upload (image goes to Google Drive, URL stored in sheet) ----------
 app.post("/api/upload", requireUser, (req, res) => {
   upload.single("file")(req, res, err => {
     if (err) return res.status(400).json({ error: err.message || "Upload failed." });
     if (!req.file) return res.status(400).json({ error: "Choose an image." });
+
     sheetCall({
       action: "uploadFile",
       data: req.file.buffer.toString("base64"),
       mimeType: req.file.mimetype,
       name: "img-" + uid()
     })
-      .then(d => res.json({ url: "https://drive.google.com/thumbnail?id=" + d.fileId + "&sz=w1200" }))
+      .then(d => {
+        const base = process.env.RENDER_EXTERNAL_URL || `${req.protocol}://${req.get("host")}`;
+        res.json({ url: `${base}/api/image/${encodeURIComponent(d.fileId)}` });
+      })
       .catch(e => res.status(500).json({ error: e.message || "Upload failed." }));
   });
 });
 
+// ---------- Image proxy (streams the Drive image through our server) ----------
+app.get("/api/image/:id", wrap(async (req, res) => {
+  const d = await sheetGet({ action: "getFile", id: req.params.id });
+  const allowed = ["image/jpeg", "image/png", "image/webp"];
+  const mime = allowed.includes(d.mimeType) ? d.mimeType : "image/jpeg";
+  const img = Buffer.from(d.data || "", "base64");
+  if (!img.length) return res.status(404).send("Image not found");
+  res.set("Cache-Control", "public, max-age=86400");
+  res.type(mime).send(img);
+}));
+
+// ---------- Items Routes ----------
 app.get("/api/items", (req, res) => {
   const { q, type, category, location, status } = req.query;
   const ql = String(q || "").toLowerCase();
@@ -274,7 +292,8 @@ app.post("/api/items", requireUser, wrap(async (req, res) => {
   if (title.length < 3) return res.status(400).json({ error: "Title too short." });
   if (description.length < 10) return res.status(400).json({ error: "Describe the item (min 10 chars)." });
   if (!category || !location) return res.status(400).json({ error: "Category and location required." });
-  if (image && !image.startsWith("/uploads/")) image = "";
+  // accept proxy URLs or full https URLs only
+  if (image && !image.startsWith("/api/image/") && !image.startsWith("http")) image = "";
 
   const item = {
     id: uid(), user_id: req.user.id, type, title, description, category,
@@ -349,6 +368,7 @@ app.get("/api/matches", requireUser, (req, res) => {
   res.json(out.sort((a, b) => b.score - a.score));
 });
 
+// ---------- Claims & Chat Routes ----------
 app.post("/api/items/:id/claim", requireUser, wrap(async (req, res) => {
   const it = store.items.find(i => i.id === req.params.id);
   if (!it) return res.status(404).json({ error: "Not found" });
@@ -492,9 +512,9 @@ app.get("/api/stats", (_req, res) => {
   });
 });
 
-// Serve index.html for all page requests
+// ---------- SPA fallback ----------
 app.get(["/", "/item/:id", "/login"], (_req, res) => {
-  res.sendFile(INDEX_HTML);
+  res.sendFile(path.join(PUBLIC_DIR, "index.html"));
 });
 
 app.use((err, _req, res, _next) => {
@@ -503,15 +523,11 @@ app.use((err, _req, res, _next) => {
 });
 
 app.listen(PORT, async () => {
-  console.log("ReFind running at port " + PORT);
-  if (SHEET_URL) {
-    try {
-      await sync(true);
-      console.log("Connected to Google Sheets!");
-    } catch (e) {
-      console.log("Google Sheets connection failed:", e.message);
-    }
-  } else {
-    console.log("Running without Google Sheets (in-memory mode).");
+  console.log("ReFind running on port " + PORT);
+  try {
+    await sync(true);
+    console.log("Connected to Google Sheets!");
+  } catch (e) {
+    console.log("Google Sheets not connected yet:", e.message);
   }
 });
